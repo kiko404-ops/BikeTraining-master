@@ -188,6 +188,17 @@ class BikeVM : ViewModel(), (IndoorBikeData) -> Unit ,HeartRateControlCallback{
         }
     }
     var length = Utils.longTime * 60
+    var allowAutoEnd = true  // 是否允许自动结束训练
+
+    /**
+     * 延长训练时间（用户选择继续训练时调用）
+     */
+    fun extendTraining(extraMinutes: Int = 5) {
+        length += extraMinutes * 60
+        allowAutoEnd = true
+        println("训练已延长 ${extraMinutes} 分钟，新时长: ${length / 60} 分钟")
+    }
+
     fun connect(test: Boolean) {
         // 更新连接状态为连接中
         _connectionState.value = ConnectionState.Connecting
@@ -475,7 +486,7 @@ class BikeVM : ViewModel(), (IndoorBikeData) -> Unit ,HeartRateControlCallback{
 
     fun init(d: IndoorBikeData) {
         println("time == "+ d.elapsed_Time)
-        if(d.elapsed_Time > length){
+        if(d.elapsed_Time > length && allowAutoEnd){
             onClick()
             return
         }

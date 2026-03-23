@@ -120,6 +120,7 @@ fun TrainingMonitorScreen() {
     // 训练时长到达提醒
     LaunchedEffect(isTrainingTimeOut) {
         if (isTrainingTimeOut) {
+            bikeVm.allowAutoEnd = false  // 暂停自动结束，等待用户选择
             showTimeOutDialog = true
         }
     }
@@ -376,6 +377,7 @@ fun TrainingMonitorScreen() {
                 onContinue = {
                     showTimeOutDialog = false
                     algorithmVm.resetTimeOut()
+                    bikeVm.extendTraining(5)  // 延长5分钟
                 },
                 onEnd = {
                     showTimeOutDialog = false
