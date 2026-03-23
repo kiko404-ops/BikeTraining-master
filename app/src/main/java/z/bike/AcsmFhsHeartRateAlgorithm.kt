@@ -10,9 +10,14 @@ import z.bike.fatigue.FusionFatigueResult
 import z.bike.fatigue.MultiSensorFusionFatigue
 
 /**
- * 非侵入式并轨升级：基于 ACSM (美国运动医学会) 和 FHS (佛明翰心脏研究) 的医疗级控制引擎 
+ * 非侵入式并轨升级：基于 ACSM (美国运动医学会) 和 FHS (佛明翰心脏研究) 的医疗级控制引擎
  * 
  * 核心升级点：
+ * 1. 采用卡氏公式 (Karvonen) 的心率储备 (HRR) 计算真实运动负荷区间。
+ * 2. 采用 FHS (Framingham Heart Study) 非线性指数疲劳崩盘与强制阻断保护模型。
+ * 3. 支持 HRR1 (停止后一分钟心率下降) 的真实心肺评价测试。
+ * 4. PID控制器实现精准心率/功率控制。
+ * 5. 多传感器融合疲劳评估系统。
  * 1. 采用卡氏公式 (Karvonen) 的心率储备 (HRR) 计算真实运动负荷区间。
  * 2. 采用 FHS (Framingham Heart Study) 非线性指数疲劳崩盘与强制阻断保护模型。
  * 3. 支持 HRR1 (停止后一分钟心率下降) 的真实心肺评价测试。
@@ -105,6 +110,10 @@ class AcsmFhsHeartRateAlgorithm {
     private var latestFusionResult: FusionFatigueResult? = null
     private var currentPower: Int = 0
     private var currentCadence: Int = 0
+
+    // 优化版PID控制器
+    private val optimizedHrController = OptimizedHeartRateController()
+    private val optimizedPowerController = OptimizedPowerController()
 
     // 核心人体生理参数
     private var maxHr: Int = 200
@@ -393,22 +402,37 @@ class AcsmFhsHeartRateAlgorithm {
     }
 
     private fun rampUpControl(hr: Int, resistance: Int): Int {
-        return (resistance + 2 * currentMode.adjustConservativeness).toInt().coerceIn(1, 32)
+        // 使用PID控制器进行快速提升
+        val adjustment = optimizedHrController.compute(
+            dynamicTargetHrLower, dynamicTargetHrUpper, hr,
+            fatigueMetrics.overallRiskScore
+        )
+        return (resistance + adjustment.toInt() + 1).coerceIn(1, 32)  // 稍微积极一点
     }
 
     private fun fineTuneControl(hr: Int, resistance: Int): Int {
-        return when {
-            hr > dynamicTargetHrUpper -> resistance - 1
-            hr < dynamicTargetHrLower -> resistance + 1
-            else -> resistance
-        }.coerceIn(1, 32)
+        // 使用PID控制器进行精细调整
+        val adjustment = optimizedHrController.compute(
+            dynamicTargetHrLower, dynamicTargetHrUpper, hr,
+            fatigueMetrics.overallRiskScore
+        )
+        return (resistance + adjustment.toInt()).coerceIn(1, 32)
     }
 
     private fun maintainControl(hr: Int, resistance: Int): Int {
-        val center = (dynamicTargetHrLower + dynamicTargetHrUpper) / 2
-        return if (hr > center + 5) resistance - 1
-        else if (hr < center - 5) resistance + 1
-        else resistance
+        // 使用PID控制器进行稳定维持
+        val adjustment = optimizedHrController.compute(
+            dynamicTargetHrLower, dynamicTargetHrUpper, hr,
+            fatigueMetrics.overallRiskScore
+        )
+        return (resistance + adjustment.toInt()).coerceIn(1, 32)
+    }
+
+    /**
+     * 获取PID控制器状态（调试用）
+     */
+    fun getControllerStatus(): OptimizedHeartRateController.PidInfo {
+        return optimizedHrController.getPidParameters()
     }
 
     fun getCurrentPhase(): TrainingPhase = currentPhase

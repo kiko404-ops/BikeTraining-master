@@ -5,7 +5,12 @@ import kotlin.math.exp
 import kotlin.math.pow
 
 /**
- * 非侵入式并轨升级：基于 ACSM (美国运动医学会) 功率七区模型 与 FHS (佛明翰心脏研究) 疲劳干预系统的医疗级功率控制引擎 
+ * 非侵入式并轨升级：基于 ACSM (美国运动医学会) 功率七区模型 与 FHS (佛明翰心脏研究) 疲劳干预系统的医疗级功率控制引擎
+ * 
+ * 升级点：
+ * - PID控制器实现精准功率控制
+ * - 自适应参数基于疲劳度调整
+ * - 功率模型学习
  */
 class AcsmFhsPowerAlgorithm {
 
@@ -116,6 +121,9 @@ class AcsmFhsPowerAlgorithm {
     private var currentPhase: TrainingPhase = TrainingPhase.WARMUP
     private val powerModel = PowerResistanceModel()
     private var currentSession: PowerTrainingSession? = null
+
+    // 优化版PID控制器
+    private val optimizedPowerController = OptimizedPowerController()
 
     // 负荷数据
     private var dynamicTargetPower: Int = 150
@@ -313,13 +321,23 @@ class AcsmFhsPowerAlgorithm {
             return fhsHrRecoveryEvaluation(powerHistory.lastOrNull()?.second ?: 0, resistance, duration)
         }
 
-        val estimatedTargetResistance = powerModel.estimateResistance(target, cadence)
+        // 使用优化版PID控制器
+        val adjustment = optimizedPowerController.compute(
+            targetPower = target,
+            currentPower = power,
+            currentCadence = cadence,
+            currentResistance = resistance,
+            fatigue = fhsRiskScore
+        )
 
-        return when {
-            power > target + powerTolerance -> minOf(resistance - 1, estimatedTargetResistance)
-            power < target - powerTolerance -> maxOf(resistance + 1, estimatedTargetResistance)
-            else -> resistance
-        }
+        // 结合模型估算和PID输出
+        val estimatedTargetResistance = powerModel.estimateResistance(target, cadence)
+        val pidAdjustment = resistance + adjustment.toInt()
+
+        // 取两者平均值，既考虑模型又考虑PID
+        val newResistance = (estimatedTargetResistance + pidAdjustment) / 2
+
+        return newResistance.coerceIn(1, 32)
     }
 
     private fun fhsHeartRateClamp(hr: Int, resistance: Int): Int {
