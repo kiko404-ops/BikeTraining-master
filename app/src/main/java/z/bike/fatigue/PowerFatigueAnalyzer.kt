@@ -177,7 +177,7 @@ class PowerFatigueAnalyzer {
         }
 
         val fourthPowerAvg = rollingAverages.map { it * it * it * it }.average()
-        return kotlin.math.pow(fourthPowerAvg, 0.25)
+        return fourthPowerAvg.pow(0.25)
     }
 
     /**
