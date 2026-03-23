@@ -2,6 +2,12 @@ package z.bike
 
 import kotlin.math.abs
 import kotlin.math.exp
+import z.bike.fatigue.EcgMetrics
+import z.bike.fatigue.HeartRateMetrics
+import z.bike.fatigue.PowerMetrics
+import z.bike.fatigue.CadenceMetrics
+import z.bike.fatigue.FusionFatigueResult
+import z.bike.fatigue.MultiSensorFusionFatigue
 
 /**
  * 非侵入式并轨升级：基于 ACSM (美国运动医学会) 和 FHS (佛明翰心脏研究) 的医疗级控制引擎 
@@ -94,6 +100,12 @@ class AcsmFhsHeartRateAlgorithm {
     private val fatigueMetrics = FhsFatigueMetrics()
     private var currentSession: TrainingSession? = null
 
+    // 多传感器融合疲劳系统
+    private val fusionFatigueSystem = MultiSensorFusionFatigue()
+    private var latestFusionResult: FusionFatigueResult? = null
+    private var currentPower: Int = 0
+    private var currentCadence: Int = 0
+
     // 核心人体生理参数
     private var maxHr: Int = 200
     private var restingHr: Int = 60
@@ -166,6 +178,9 @@ class AcsmFhsHeartRateAlgorithm {
         // 核心1：FHS 指数疲劳评价体系
         updateFhsFatigueMetrics(heartRate, durationSec)
 
+        // 核心1.5：多传感器融合疲劳评估
+        updateFusionFatigue(heartRate, durationSec)
+
         // 核心2：判定当前状态
         updateTrainingPhase(heartRate, durationSec)
 
@@ -200,6 +215,87 @@ class AcsmFhsHeartRateAlgorithm {
         }
 
         return newResistance.coerceIn(1, 32)
+    }
+
+    /**
+     * 更新额外传感器数据（功率、踏频）
+     * 当有额外数据时，融合疲劳评估会更准确
+     */
+    fun updateSensorData(power: Int, cadence: Int) {
+        this.currentPower = power
+        this.currentCadence = cadence
+    }
+
+    /**
+     * 多传感器融合疲劳评估
+     * 使用心率、功率、踏频进行交叉验证
+     */
+    private fun updateFusionFatigue(hr: Int, duration: Long) {
+        // 构建心率指标
+        val hrMetrics = HeartRateMetrics(
+            currentHr = hr,
+            hrReserve = ((hr - restingHr).toDouble() / hrReserve).coerceIn(0.0, 1.0),
+            hrRecovery = 0.0,  // 需要历史数据计算
+            hrAsymmetry = 0.0,
+            heartRateDrift = 0.0,  // 需要历史数据计算
+            chronotropicIndex = 1.0,
+            hrZoneRatio = calculateHrZoneRatio(hr)
+        )
+
+        // 构建功率指标（如果有数据）
+        val powerMetrics = PowerMetrics(
+            currentPower = currentPower,
+            normalizedPower = currentPower.toDouble(),
+            powerDecayRate = 0.0,
+            powerVariability = 0.0,
+            efficiencyIndex = if (currentCadence > 0) currentPower.toDouble() / currentCadence else 1.0,
+            torqueEffectiveness = 0.0,
+            intensityFactor = 0.0,
+            trainingStressScore = 0.0
+        )
+
+        // 构建踏频指标（如果有数据）
+        val cadenceMetrics = CadenceMetrics(
+            currentCadence = currentCadence,
+            cadenceStability = 1.0,
+            cadenceAsymmetry = 0.0,
+            pedalSmoothness = 1.0,
+            torqueEffectiveness = 0.0,
+            legFatigueIndex = 0.0,
+            cadenceVariability = 0.0
+        )
+
+        // 简化的ECG指标（需要ECG传感器数据时扩展）
+        val ecgMetrics = EcgMetrics(
+            hrv = 0.0,
+            sdnn = 0.0,
+            rmssd = 0.0,
+            lfHfRatio = 1.0,
+            stSegment = 0.0,
+            qrsWidth = 0.0,
+            tWaveAmplitude = 0.0,
+            pnn50 = 0.0,
+            heartRateFromEcg = hr
+        )
+
+        // 调用融合算法
+        latestFusionResult = fusionFatigueSystem.calculateFusedFatigue(
+            ecg = ecgMetrics,
+            hr = hrMetrics,
+            power = powerMetrics,
+            cadence = cadenceMetrics,
+            duration = duration
+        )
+    }
+
+    /**
+     * 计算心率在靶区内的比例
+     */
+    private fun calculateHrZoneRatio(hr: Int): Double {
+        if (hrHistory.isEmpty()) return 1.0
+
+        val inZoneCount = hrHistory.count { it.second in dynamicTargetHrLower..dynamicTargetHrUpper }
+        return inZoneCount.toDouble() / hrHistory.size
     }
 
     private fun updateFhsFatigueMetrics(hr: Int, duration: Long) {
@@ -317,6 +413,43 @@ class AcsmFhsHeartRateAlgorithm {
 
     fun getCurrentPhase(): TrainingPhase = currentPhase
     fun getFatigueLevel(): Double = fatigueMetrics.overallRiskScore
+    
+    /**
+     * 获取融合疲劳度（优先使用多传感器融合结果）
+     */
+    fun getFusedFatigueLevel(): Double {
+        return latestFusionResult?.overallFatigue?.div(100.0) ?: fatigueMetrics.overallRiskScore
+    }
+    
+    /**
+     * 获取详细的融合疲劳结果
+     */
+    fun getFusionResult(): FusionFatigueResult? = latestFusionResult
+    
+    /**
+     * 获取各维度疲劳指标
+     */
+    fun getFatigueBreakdown(): FatigueBreakdown? {
+        return latestFusionResult?.let {
+            FatigueBreakdown(
+                ecgFatigue = it.ecgFatigue,
+                hrFatigue = it.hrFatigue,
+                powerFatigue = it.powerFatigue,
+                cadenceFatigue = it.cadenceFatigue,
+                confidence = it.confidence,
+                riskLevel = it.riskLevel.name
+            )
+        }
+    }
+    
+    data class FatigueBreakdown(
+        val ecgFatigue: Double,
+        val hrFatigue: Double,
+        val powerFatigue: Double,
+        val cadenceFatigue: Double,
+        val confidence: Double,
+        val riskLevel: String
+    )
     fun endSession() {
         currentSession?.let { it.endTime = System.currentTimeMillis() }
     }
