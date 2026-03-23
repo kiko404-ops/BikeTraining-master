@@ -488,6 +488,14 @@ class TrainingAlgorithmViewModel(application: Application) : AndroidViewModel(ap
     }
 
     /**
+     * 重置训练超时状态（用户选择继续训练时调用）
+     */
+    fun resetTimeOut() {
+        _isTrainingTimeOut.value = false
+        Log.d("TrainingAlgorithm", "用户选择继续训练，重置超时状态")
+    }
+
+    /**
      * 获取当前算法状态摘要
      */
     fun getStatusSummary(): String {

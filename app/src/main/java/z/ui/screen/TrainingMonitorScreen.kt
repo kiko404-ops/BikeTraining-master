@@ -85,6 +85,7 @@ fun TrainingMonitorScreen() {
     val algorithmVm: TrainingAlgorithmViewModel = viewModel()
     var showEndConfirmation by remember { mutableStateOf(false) }
     var showConnectionError by remember { mutableStateOf(false) }
+    var showTimeOutDialog by remember { mutableStateOf(false) }
     var index by remember { mutableIntStateOf(0) }
 
     // 监听蓝牙连接状态
@@ -115,6 +116,14 @@ fun TrainingMonitorScreen() {
             else -> {}
         }
     }
+
+    // 训练时长到达提醒
+    LaunchedEffect(isTrainingTimeOut) {
+        if (isTrainingTimeOut) {
+            showTimeOutDialog = true
+        }
+    }
+
     fun save(context: Context){
         bikeVm.toOne()
         // 结束算法训练并保存数据
@@ -357,6 +366,21 @@ fun TrainingMonitorScreen() {
                     showConnectionError = false
                 },
                 onDismiss = { showConnectionError = false }
+            )
+        }
+
+        // 训练时长到达提醒对话框
+        if (showTimeOutDialog) {
+            TrainingTimeOutDialog(
+                trainingDurationMinutes = trainingDurationMinutes,
+                onContinue = {
+                    showTimeOutDialog = false
+                    algorithmVm.resetTimeOut()
+                },
+                onEnd = {
+                    showTimeOutDialog = false
+                    save(context)
+                }
             )
         }
 
@@ -911,6 +935,74 @@ fun exportTrainingData(context: Context, format: String, algorithmVm: TrainingAl
     } catch (e: Exception) {
         Toast.makeText(context, "导出失败: ${e.message}", Toast.LENGTH_SHORT).show()
     }
+}
+
+
+/**
+ * 训练时长到达提醒对话框
+ */
+@Composable
+fun TrainingTimeOutDialog(
+    trainingDurationMinutes: Int,
+    onContinue: () -> Unit,
+    onEnd: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = { },
+        icon = {
+            Icon(
+                imageVector = Icons.Default.Timer,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(36.dp)
+            )
+        },
+        title = {
+            Text(
+                text = "训练目标时间已到达",
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center
+            )
+        },
+        text = {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = "已达到预设的 $trainingDurationMinutes 分钟训练时长",
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = "是否继续训练？",
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "建议：推荐按照运动处方建议的训练时间进行训练",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    textAlign = TextAlign.Center,
+                    lineHeight = 16.sp
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onContinue,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary
+                )
+            ) {
+                Text("继续训练")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onEnd) {
+                Text("结束训练")
+            }
+        }
+    )
 }
 
 
