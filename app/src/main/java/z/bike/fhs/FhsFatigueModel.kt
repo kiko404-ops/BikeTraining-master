@@ -23,6 +23,11 @@ object FhsFatigueModel {
     const val RISK_CRITICAL = 0.85  // 临界风险 - 触发干预
     const val RISK_DANGER = 0.95    // 危险 - 强制阻断
 
+    // 扩展函数：幂运算
+    private fun Double.pow(exp: Double): Double {
+        return Math.pow(this, exp)
+    }
+
     /**
      * ============================================
      * 公式 1: FHS 心脏应激累积公式
@@ -276,11 +281,6 @@ object FhsFatigueModel {
             totalRisk >= 0.30 -> "训练状态良好，注意心率波动"
             else -> "状态正常，可继续训练"
         }
-    }
-
-    // 扩展函数：幂运算
-    private fun Double.pow(exp: Double): Double {
-        return kotlin.math.pow(this, exp)
     }
 
     // 数据类和枚举
