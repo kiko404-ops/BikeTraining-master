@@ -1,5 +1,7 @@
 package z.bike.fatigue
 
+import kotlin.math.pow
+
 /**
  * 功率效率疲劳评估
  * 基于功率衰减 + 效率下降 + 扭矩分析
