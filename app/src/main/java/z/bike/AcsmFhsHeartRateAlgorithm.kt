@@ -8,6 +8,8 @@ import z.bike.fatigue.PowerMetrics
 import z.bike.fatigue.CadenceMetrics
 import z.bike.fatigue.FusionFatigueResult
 import z.bike.fatigue.MultiSensorFusionFatigue
+import z.bike.acsm.AcsmLoadCalculator
+import z.bike.fhs.FhsFatigueModel
 
 /**
  * 非侵入式并轨升级：基于 ACSM (美国运动医学会) 和 FHS (佛明翰心脏研究) 的医疗级控制引擎
@@ -311,10 +313,32 @@ class AcsmFhsHeartRateAlgorithm {
         // FHS 危险累积模型：非线性剥削
         val hrRatio = (hr - restingHr).toDouble() / hrReserve
         
-        // 基础疲劳累积：只要在运动，疲劳就会缓慢增加
-        val baseStressPerTick = hrRatio * currentMode.fhsFatigueSensitivity * 0.05
-        fatigueMetrics.exponentialCardiacStress += baseStressPerTick
+        // 使用 FHS 公式计算心脏应激增量
+        val stressIncrement = FhsFatigueModel.calculateCardiacStressIncrement(
+            hrRatio = hrRatio,
+            sensitivity = currentMode.fhsFatigueSensitivity,
+            alpha = 1.5,
+            beta = 2.0,
+            dt = 5.0
+        )
+        fatigueMetrics.exponentialCardiacStress += stressIncrement
         
+        // 使用 FHS 阶梯风险评估
+        val riskAssessment = FhsFatigueModel.calculateRiskLevel(
+            cumulativeStress = fatigueMetrics.exponentialCardiacStress
+        )
+        
+        // 使用 FHS 阶梯干预
+        if (riskAssessment.level >= FhsFatigueModel.RiskLevel.HIGH) {
+            val intervention = FhsFatigueModel.calculateIntervention(
+                riskLevel = riskAssessment.level,
+                targetHrLower = dynamicTargetHrLower,
+                targetHrUpper = dynamicTargetHrUpper,
+                currentResistance = 0
+            )
+            // 可以在这里应用干预措施
+        }
+
         if (hr > dynamicTargetHrUpper) {
             val exceedRatio = (hrRatio - currentMode.hrrRange.second).coerceAtLeast(0.01)
             // 指数级突增疲劳
@@ -338,15 +362,30 @@ class AcsmFhsHeartRateAlgorithm {
     private fun updateTrainingPhase(hr: Int, duration: Long) {
         val warmUpDuration = currentMode.warmUpDuration
 
-        // 如果用户停止训练或者接近尾声且心率正在下探，强制引入 COOL_DOWN 检测心肺回复能力
-        if (duration > 600 && hr < restingHr + 30 && currentPhase != TrainingPhase.COOL_DOWN) {
-            // 这仅仅用于长时训练的人工中断边缘，此处为示例代码流转
-            // currentPhase = TrainingPhase.COOL_DOWN
+        // 获取 FHS 风险评估
+        val riskAssessment = FhsFatigueModel.calculateRiskLevel(
+            cumulativeStress = fatigueMetrics.exponentialCardiacStress
+        )
+
+        // FHS 阶梯干预：根据风险等级自动调整靶区
+        if (riskAssessment.level >= FhsFatigueModel.RiskLevel.HIGH) {
+            val intervention = FhsFatigueModel.calculateIntervention(
+                riskLevel = riskAssessment.level,
+                targetHrLower = dynamicTargetHrLower,
+                targetHrUpper = dynamicTargetHrUpper,
+                currentResistance = 0
+            )
+            // 应用干预：降低靶心率
+            if (intervention.adjustedHrLower > 0) {
+                dynamicTargetHrLower = intervention.adjustedHrLower
+                dynamicTargetHrUpper = intervention.adjustedHrUpper
+            }
         }
 
         currentPhase = when {
-            // 夺权级：FHS 极端危险干预！
-            fatigueMetrics.overallRiskScore > FHS_CRITICAL_RISK_THRESHOLD -> TrainingPhase.FHS_INTERVENTION
+            // FHS 风险临界：强制干预
+            riskAssessment.level >= FhsFatigueModel.RiskLevel.CRITICAL -> 
+                TrainingPhase.FHS_INTERVENTION
             
             // 仍属于热身期
             duration < warmUpDuration -> TrainingPhase.WARMUP
@@ -426,6 +465,46 @@ class AcsmFhsHeartRateAlgorithm {
             fatigueMetrics.overallRiskScore
         )
         return (resistance + adjustment.toInt()).coerceIn(1, 32)
+    }
+
+    /**
+     * 使用 ACSM 公式估算当前心率对应的功率
+     * 
+     * 公式：Power = (HR - HRrest) / HRR × 对应FTP比例 × FTP
+     */
+    fun estimateTargetPower(userFtp: Int, powerMode: AcsmLoadCalculator.AcssPowerMode): Int {
+        val currentHr = hrHistory.lastOrNull()?.second ?: 0
+        if (currentHr <= 0 || userFtp <= 0) return 0
+        
+        // 使用 ACSM 心率→功率映射
+        val estimate = AcsmLoadCalculator.estimatePowerFromHeartRate(
+            currentHr = currentHr,
+            targetHrLower = dynamicTargetHrLower,
+            targetHrUpper = dynamicTargetHrUpper,
+            userFtp = userFtp,
+            powerMode = powerMode
+        )
+        return estimate.targetPower
+    }
+
+    /**
+     * 获取 FHS 风险评估
+     */
+    fun getFhsRiskAssessment(): FhsFatigueModel.RiskAssessment {
+        return FhsFatigueModel.calculateRiskLevel(
+            cumulativeStress = fatigueMetrics.exponentialCardiacStress
+        )
+    }
+
+    /**
+     * 获取HRR1心肺功能评估
+     */
+    fun getHrr1Assessment(): FhsFatigueModel.Hrr1Assessment? {
+        val hrr1 = currentSession?.hrr1Score ?: return null
+        val peakHr = peakHrBeforeCoolDown
+        return if (peakHr > 0 && hrr1 > 0) {
+            FhsFatigueModel.assessHrr1(peakHr, hrr1)
+        } else null
     }
 
     /**
