@@ -226,7 +226,7 @@ class OptimizedPowerController {
         if (dt < 1.0) return 0.0
 
         // 计算误差
-        val error = targetPower - currentPower
+        val error = (targetPower - currentPower).toDouble()
 
         // 根据疲劳度调整参数
         val fatigueFactor = 1.0 - fatigue * 0.4
