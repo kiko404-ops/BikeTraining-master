@@ -289,13 +289,7 @@ fun TrainingMonitorScreen() {
             // 功率车数据区域
             ExerciseBikeCard(bikeVm.timeStr,bikeVm.power, bikeVm.rpm, bikeVm.lvl,bikeVm.time)
 
-            // 新增：训练状态卡片
-            TrainingStatusCard(
-                currentPhase = currentPhase,
-                fatigueLevel = fatigueLevel,
-                trainingMode = trainingMode,
-                controlMode = controlMode.displayName
-            )
+            // 训练状态卡片已隐藏（用户不需要关注）
 
             // 新增：数据导出按钮行
             Row(
