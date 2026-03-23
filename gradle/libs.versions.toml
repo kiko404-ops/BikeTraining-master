@@ -1,0 +1,159 @@
+[versions]
+agp = "8.9.0"
+kotlin = "2.1.21"
+ksp = "2.1.21-2.0.1"  # 新增 KSP 插件版本
+
+# AndroidX 核心
+coreKtx = "1.16.0"
+lifecycleRuntimeKtx = "2.8.7"
+lifecycleViewModel = "2.8.7"
+
+# Compose
+activityCompose = "1.10.1"
+composeBom = "2024.02.01"  # 使用稳定版
+materialIconsExtended = "1.7.8"
+
+# 导航
+navigationCompose = "2.8.5"
+hiltNavigationCompose = "1.2.0"
+
+# 分页
+paging = "3.3.0"
+pagingCompose = "3.3.0"
+
+# 网络
+retrofit = "2.11.0"
+okhttp = "4.12.0"
+
+# 数据库
+room = "2.7.0"
+
+# 协程
+coroutines = "1.10.2"
+
+# 依赖注入
+hilt = "2.56"
+
+# 辅助库
+koalaplotCore = "0.8.0"  # 新增 KoalaPlot 核心库版本
+
+
+fastble = "2.3.4"
+
+cos = "5.9.25"
+
+
+#vico = "2.1.3"
+vico = "2.1.3"
+mpandroidchart = "v3.1.0"
+
+moshi = "1.15.2"
+
+# 短信服务
+aliyunDysms = "2.2.1"
+material3 = "1.4.0"
+
+[libraries]
+
+mpandroidchart = { group = "com.github.PhilJay", name = "MPAndroidChart", version.ref = "mpandroidchart" }
+# ========== AndroidX 核心库 ==========
+androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
+androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycleRuntimeKtx" }
+androidx-lifecycle-viewmodel-ktx = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-ktx", version.ref = "lifecycleViewModel" }
+androidx-lifecycle-viewmodel-compose = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-compose", version.ref = "lifecycleViewModel" }
+
+# ========== Compose UI 库 ==========
+androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
+androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
+androidx-ui = { group = "androidx.compose.ui", name = "ui" }
+androidx-ui-graphics = { group = "androidx.compose.ui", name = "ui-graphics" }
+androidx-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
+androidx-material3 = { group = "androidx.compose.material3", name = "material3" }  # 由BOM管理版本
+androidx-material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended", version.ref = "materialIconsExtended" }
+ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }  # 由BOM管理版本
+
+# ========== 导航库 ==========
+androidx-navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "navigationCompose" }
+androidx-hilt-navigation-compose = { group = "androidx.hilt", name = "hilt-navigation-compose", version.ref = "hiltNavigationCompose" }
+
+# ========== 分页库 ==========
+androidx-paging-runtime = { group = "androidx.paging", name = "paging-runtime", version.ref = "paging" }
+androidx-paging-compose = { group = "androidx.paging", name = "paging-compose", version.ref = "pagingCompose" }
+
+# ========== 网络库 ==========
+retrofit-core = { group = "com.squareup.retrofit2", name = "retrofit", version.ref = "retrofit" }
+retrofit-converter-gson = { group = "com.squareup.retrofit2", name = "converter-gson", version.ref = "retrofit" }
+#retrofit-converter-moshi = { group = "com.squareup.retrofit2", name = "converter-moshi", version.ref = "retrofit" }
+#com.squareup.moshi:moshi:1.15.0
+retrofit-converter-moshi-kotlin = { group = "com.squareup.retrofit2", name = "converter-moshi-kotlin", version.ref = "retrofit" }
+
+moshi = { group = "com.squareup.moshi", name = "moshi", version.ref = "moshi" }
+moshi-kotlin = { group = "com.squareup.moshi", name = "moshi-kotlin", version.ref = "moshi" }
+#moshi-adapters = { group = "com.squareup.moshi", name = "moshi-adapters", version.ref = "moshi" }
+#moshi-kotlin-codegen = { group = "com.squareup.moshi", name = "moshi-kotlin-codegen", version.ref = "moshi" }
+moshi-kotlin-codegen-android = { group = "com.squareup.moshi", name = "moshi-kotlin-codegen-android", version.ref = "moshi" }
+okhttp-logging = { group = "com.squareup.okhttp3", name = "logging-interceptor", version.ref = "okhttp" }
+
+# ========== 数据库 ==========
+room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
+room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
+room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
+
+# ========== 协程 ==========
+kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
+
+# ========== 依赖注入 ==========
+#hilt-android = { group = "com.google.dagger", name = "hilt-android", version.ref = "hilt" }
+#hilt-compiler = { group = "com.google.dagger", name = "hilt-android-compiler", version.ref = "hilt" }
+
+# ========== 辅助库 ==========
+foundation = { group = "androidx.compose.foundation", name = "foundation" }
+androidx-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }
+androidx-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" } #已包含在BOM中
+koalaplot-core = { group = "io.github.koalaplot", name = "koalaplot-core", version.ref = "koalaplotCore" }
+
+# 新增 KoalaPlot 核心库
+
+
+fastble = { group = "com.clj.fastble", name = "FastBleLib", version.ref = "fastble" }
+
+cos = { group = "com.qcloud.cos", name = "cos-android-lite-nobeacon", version.ref = "cos" }
+
+
+
+# For Jetpack Compose.
+vico-compose = { group = "com.patrykandpatrick.vico", name = "compose", version.ref = "vico" }
+
+# For Material 2 theming in Jetpack Compose.
+vico-compose-m2 = { group = "com.patrykandpatrick.vico", name = "compose-m2", version.ref = "vico" }
+
+# For Material 3 theming in Jetpack Compose.
+vico-compose-m3 = { group = "com.patrykandpatrick.vico", name = "compose-m3", version.ref = "vico" }
+
+# For Compose Multiplatform (Android, iOS, desktop).
+vico-multiplatform = { group = "com.patrykandpatrick.vico", name = "multiplatform", version.ref = "vico" }
+
+# For Material 2 theming in Compose Multiplatform.
+vico-multiplatform-m2 = { group = "com.patrykandpatrick.vico", name = "multiplatform-m2", version.ref = "vico" }
+
+# For Material 3 theming in Compose Multiplatform.
+vico-multiplatform-m3 = { group = "com.patrykandpatrick.vico", name = "multiplatform-m3", version.ref = "vico" }
+
+# For the Android view system.
+vico-views = { group = "com.patrykandpatrick.vico", name = "views", version.ref = "vico" }
+
+# ========== 短信服务 ==========
+aliyun-dysmsapi = { group = "com.aliyun", name = "dysmsapi", version.ref = "aliyunDysms" }
+aliyun-tea = { group = "com.aliyun", name = "tea-openapi", version = "0.3.9" }
+aliyun-teaUtil = { group = "com.aliyun", name = "tea-util", version = "0.2.21" }
+androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3", version.ref = "material3" }
+
+[plugins]
+# ========== 主插件 ==========
+android-application = { id = "com.android.application", version.ref = "agp" }
+kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }  # 新增 KSP 插件定义
+
+# ========== 辅助插件 ==========
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }

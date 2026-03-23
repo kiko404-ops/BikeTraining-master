@@ -1,0 +1,920 @@
+package z.ui.screen
+
+import android.graphics.Color
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.viewinterop.AndroidView
+import com.github.mikephil.charting.charts.LineChart
+import com.github.mikephil.charting.components.Legend
+import com.github.mikephil.charting.components.LimitLine
+import com.github.mikephil.charting.components.XAxis
+import com.github.mikephil.charting.components.YAxis
+import com.github.mikephil.charting.data.Entry
+import com.github.mikephil.charting.data.LineData
+import com.github.mikephil.charting.data.LineDataSet
+import com.github.mikephil.charting.formatter.ValueFormatter
+import com.github.mikephil.charting.interfaces.datasets.ILineDataSet
+import kotlin.apply
+import kotlin.collections.mapIndexed
+import kotlin.collections.maxOrNull
+
+@Composable
+fun WorkoutChart(
+    hrList: List<Int>,
+    powerList: List<Int>,
+    resistanceList: List<Int>,
+    cadenceList: List<Int>,
+    targetHrLower: Int = 0,
+    targetHrUpper: Int = 0
+) {
+    AndroidView(
+        factory = { context ->
+            LineChart(context).apply {
+                // 基础图表配置
+                setTouchEnabled(true)
+                isDragEnabled = true
+                setScaleEnabled(true)
+                setPinchZoom(true)
+                description.isEnabled = false
+
+                // X轴配置
+                xAxis.apply {
+                    position = XAxis.XAxisPosition.BOTTOM
+                    setDrawGridLines(true)
+                    textColor = Color.GRAY
+                    granularity = 60f
+                    axisMinimum = 0f
+                    setLabelCount(5, true)
+                    valueFormatter = object : ValueFormatter() {
+                        override fun getFormattedValue(value: Float): String {
+                            val minutes = value.toInt() / 60
+                            val seconds = value.toInt() % 60
+                            if (seconds != 0) {
+                                return "${minutes}m${seconds}s"
+                            } else {
+                                return "${minutes}m"
+                            }
+                        }
+                    }
+                }
+
+                // 左侧Y轴 (心率和踏频)
+                axisLeft.apply {
+                    setLabelCount(6, true)
+                    textColor = Color.BLUE
+                    axisLineColor = Color.BLUE
+                    axisMinimum = 0f
+
+                    val maxLeft = kotlin.comparisons.maxOf(
+                        hrList.maxOrNull() ?: 0,
+                        cadenceList.maxOrNull() ?: 0,
+                        powerList.maxOrNull() ?: 0,
+                    ).toInt()
+                    axisMaximum = ((maxLeft + 25) / 25) * 25f
+                }
+                axisRight.isEnabled = false
+
+                // 图例配置
+                legend.apply {
+                    verticalAlignment = Legend.LegendVerticalAlignment.BOTTOM
+                    horizontalAlignment = Legend.LegendHorizontalAlignment.CENTER
+                    orientation = Legend.LegendOrientation.HORIZONTAL
+                    setDrawInside(false)
+                    textColor = Color.DKGRAY
+                }
+
+                setNoDataText("No workout data available")
+            }
+        },
+        modifier = Modifier.fillMaxSize(),
+        update = { chart ->
+            // 清除之前的 LimitLines
+            chart.axisLeft.removeAllLimitLines()
+
+            // 添加心率目标区间高亮
+            if (targetHrLower > 0 && targetHrUpper > 0) {
+                // 下限线 (橙色虚线)
+                val lowerLimit = LimitLine(targetHrLower.toFloat(), "下限 $targetHrLower").apply {
+                    lineWidth = 1.5f
+                    lineColor = Color.parseColor("#FF9800")
+                    enableDashedLine(10f, 10f, 0f)
+                    textColor = Color.parseColor("#FF9800")
+                    textSize = 10f
+                    labelPosition = LimitLine.LimitLabelPosition.RIGHT_BOTTOM
+                }
+
+                // 上限线 (红色虚线)
+                val upperLimit = LimitLine(targetHrUpper.toFloat(), "上限 $targetHrUpper").apply {
+                    lineWidth = 1.5f
+                    lineColor = Color.parseColor("#F44336")
+                    enableDashedLine(10f, 10f, 0f)
+                    textColor = Color.parseColor("#F44336")
+                    textSize = 10f
+                    labelPosition = LimitLine.LimitLabelPosition.RIGHT_TOP
+                }
+
+                chart.axisLeft.addLimitLine(lowerLimit)
+                chart.axisLeft.addLimitLine(upperLimit)
+            }
+
+            val dataSets = mutableListOf<ILineDataSet>()
+
+            // 心率数据(左侧Y轴)
+            val hrEntries = hrList.mapIndexed { index, value -> Entry(index.toFloat(), value.toFloat()) }
+            val hrDataSet = LineDataSet(hrEntries, "心率 (bpm)").apply {
+                color = Color.RED
+                lineWidth = 1.5f
+                valueTextSize = 10f
+                setDrawValues(false)
+                setDrawCircles(false)
+                setDrawCircleHole(false)
+                axisDependency = YAxis.AxisDependency.LEFT
+            }
+            dataSets.add(hrDataSet)
+
+            // 功率数据(左侧Y轴)
+            val powerEntries = powerList.mapIndexed { index, value -> Entry(index.toFloat(), value.toFloat()) }
+            val powerDataSet = LineDataSet(powerEntries, "功率 (W)").apply {
+                color = Color.parseColor("#4CAF50")
+                lineWidth = 1f
+                valueTextSize = 10f
+                setDrawValues(false)
+                setDrawCircles(false)
+                setDrawCircleHole(false)
+                axisDependency = YAxis.AxisDependency.LEFT
+            }
+            dataSets.add(powerDataSet)
+
+            // 踏频数据(左侧Y轴)
+            val cadenceEntries = cadenceList.mapIndexed { index, value -> Entry(index.toFloat(), value.toFloat()) }
+            val cadenceDataSet = LineDataSet(cadenceEntries, "踏频 (rpm)").apply {
+                color = Color.parseColor("#2196F3")
+                lineWidth = 1f
+                valueTextSize = 10f
+                setDrawValues(false)
+                setDrawCircles(false)
+                setDrawCircleHole(false)
+                axisDependency = YAxis.AxisDependency.LEFT
+            }
+            dataSets.add(cadenceDataSet)
+
+            // 组装数据并设置到图表
+            val lineData = LineData(dataSets)
+            chart.data = lineData
+
+            // 更新图表
+            chart.invalidate()
+        }
+    )
+}
+
+// 使用示例
+@Preview
+@Composable
+fun WorkoutSummaryScreen() {
+    val hrList = listOf(
+        0,
+        0,
+        0,
+        66,
+        66,
+        66,
+        65,
+        65,
+        66,
+        66,
+        66,
+        66,
+        66,
+        66,
+        64,
+        64,
+        61,
+        61,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        61,
+        61,
+        61,
+        61,
+        62,
+        62,
+        63,
+        63,
+        63,
+        63,
+        64,
+        64,
+        66,
+        66,
+        75,
+        75,
+        76,
+        76,
+        77,
+        77,
+        71,
+        71,
+        72,
+        72,
+        72,
+        72,
+        73,
+        73,
+        74,
+        74,
+        75,
+        75,
+        76,
+        76,
+        77,
+        77,
+        76,
+        76,
+        75,
+        75,
+        74,
+        74,
+        73,
+        73,
+        73,
+        74,
+        74,
+        74,
+        75,
+        75,
+        75,
+        76,
+        76,
+        76,
+        75,
+        74,
+        74,
+        75,
+        75,
+        75,
+        76,
+        77,
+        77,
+        85,
+        85,
+        85,
+        98,
+        112,
+        112,
+        118,
+        118,
+        118,
+        118,
+        117,
+        117,
+        117,
+        117,
+        116,
+        116,
+        116,
+        116,
+        116,
+        116,
+        115,
+        115,
+        115,
+        115,
+        114,
+        114,
+        113,
+        113,
+        112,
+        112,
+        112,
+        112,
+        112,
+        112,
+        112,
+        112,
+        111,
+        111,
+        110,
+        110,
+        109,
+        109,
+        108,
+        108,
+        108,
+        108,
+        108,
+        108,
+        109,
+        109,
+        109,
+        109,
+        109,
+        109,
+        108,
+        108,
+        108,
+        108,
+        107,
+        107,
+        107,
+        107,
+        92,
+        92,
+        76,
+        76,
+        62,
+        62,
+        64,
+        64,
+        66,
+        66,
+        66,
+        66,
+        66,
+        66,
+        66,
+        66,
+        66,
+        66,
+        65,
+        65,
+        65,
+        65,
+        63,
+        63,
+        64,
+        64,
+        65,
+        65,
+        67,
+        67,
+        69
+    )
+    val powerList = listOf(
+        0,
+        31,
+        35,
+        35,
+        35,
+        40,
+        44,
+        44,
+        44,
+        39,
+        53,
+        53,
+        45,
+        45,
+        50,
+        50,
+        50,
+        50,
+        50,
+        50,
+        59,
+        68,
+        62,
+        62,
+        62,
+        62,
+        62,
+        62,
+        62,
+        62,
+        78,
+        78,
+        69,
+        69,
+        69,
+        78,
+        78,
+        78,
+        78,
+        78,
+        96,
+        85,
+        85,
+        85,
+        93,
+        85,
+        85,
+        93,
+        93,
+        93,
+        104,
+        91,
+        104,
+        93,
+        93,
+        93,
+        93,
+        93,
+        93,
+        93,
+        112,
+        98,
+        100,
+        100,
+        100,
+        100,
+        100,
+        90,
+        94,
+        94,
+        103,
+        92,
+        96,
+        103,
+        103,
+        94,
+        105,
+        98,
+        112,
+        109,
+        121,
+        104,
+        104,
+        90,
+        83,
+        112,
+        107,
+        81,
+        90,
+        90,
+        90,
+        97,
+        95,
+        76,
+        76,
+        97,
+        83,
+        92,
+        69,
+        69,
+        88,
+        97,
+        85,
+        81,
+        45,
+        33,
+        33,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        42,
+        28,
+        61,
+        78,
+        69,
+        52,
+        54,
+        47,
+        76,
+        78,
+        59,
+        59,
+        69,
+        64,
+        78,
+        73,
+        88,
+        90,
+        83,
+        88,
+        81,
+        81,
+        81,
+        83,
+        71,
+        57,
+        76,
+        73,
+        73,
+        90,
+        85,
+        73,
+        59,
+        78,
+        66,
+        64,
+        61,
+        71,
+        59,
+        69,
+        43,
+        43,
+        43,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+    )
+    val resistanceList = listOf(
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        9,
+        9,
+        9,
+        9,
+        9,
+        9,
+        9,
+        9,
+        9,
+        9,
+        11,
+        11,
+        11,
+        11,
+        11,
+        11,
+        11,
+        11,
+        11,
+        11,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        19,
+        19,
+        19,
+        19,
+        19,
+        19,
+        19,
+        19,
+        19,
+        19,
+        21,
+        21,
+        21,
+        21,
+        21,
+        21,
+        21,
+        21,
+        21,
+        21,
+        23,
+        23
+    )
+    val cadenceList = listOf(
+        0,
+        35,
+        40,
+        40,
+        40,
+        45,
+        50,
+        50,
+        50,
+        44,
+        49,
+        49,
+        42,
+        42,
+        47,
+        47,
+        47,
+        47,
+        47,
+        47,
+        47,
+        54,
+        49,
+        49,
+        49,
+        49,
+        49,
+        49,
+        49,
+        49,
+        54,
+        54,
+        48,
+        48,
+        48,
+        54,
+        54,
+        54,
+        54,
+        54,
+        59,
+        52,
+        52,
+        52,
+        57,
+        52,
+        52,
+        57,
+        57,
+        57,
+        57,
+        50,
+        57,
+        51,
+        51,
+        51,
+        51,
+        51,
+        51,
+        51,
+        56,
+        49,
+        50,
+        50,
+        50,
+        50,
+        50,
+        45,
+        47,
+        47,
+        47,
+        42,
+        44,
+        47,
+        47,
+        43,
+        48,
+        45,
+        51,
+        50,
+        51,
+        44,
+        44,
+        38,
+        35,
+        47,
+        45,
+        34,
+        38,
+        38,
+        38,
+        41,
+        40,
+        32,
+        32,
+        41,
+        35,
+        39,
+        29,
+        29,
+        37,
+        41,
+        36,
+        34,
+        19,
+        14,
+        14,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        18,
+        12,
+        26,
+        33,
+        29,
+        22,
+        23,
+        20,
+        32,
+        33,
+        25,
+        25,
+        29,
+        27,
+        33,
+        31,
+        37,
+        38,
+        35,
+        37,
+        34,
+        34,
+        34,
+        35,
+        30,
+        24,
+        32,
+        31,
+        31,
+        38,
+        36,
+        31,
+        25,
+        33,
+        28,
+        27,
+        24,
+        28,
+        23,
+        27,
+        17,
+        17,
+        17,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+    )
+
+    WorkoutChart(
+        hrList = hrList,
+        powerList = powerList,
+        resistanceList = resistanceList,
+        cadenceList = cadenceList
+    )
+}

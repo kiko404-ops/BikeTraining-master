@@ -1,0 +1,44 @@
+# Kotlin代码风格配置
+# 参考：https://kotlinlang.org/docs/docs-idecoder.html#editorconfig
+
+# 所有文件
+[*]
+charset = utf-8
+end_of_line = lf
+indent_size = 4
+indent_style = space
+insert_final_newline = true
+max_line_length = 120
+tab_width = 4
+trim_trailing_whitespace = true
+
+# Kotlin源文件
+[*.{kt,kts}]
+indent_size = 4
+continuation_indent_size = 4
+max_line_length = 120
+
+# XML文件
+[*.{xml,svg}]
+indent_size = 4
+
+# Gradle文件
+[*.gradle]
+indent_size = 4
+
+# Properties文件
+[*.properties]
+indent_size = 4
+
+# Markdown文件
+[*.{md,markdown}]
+max_line_length = off
+trim_trailing_whitespace = false
+
+# Shell脚本
+[*.{sh,bash}]
+end_of_line = lf
+
+# Windows批处理
+[*.{bat,cmd}]
+end_of_line = crlf
