@@ -228,10 +228,20 @@ fun TrainingMonitorScreen() {
             }
         }
 
-        ecgVm.selectDevice(GlobalViewModel.ecgDev.value!!)
-        ecgVm.connect()
-        bikeVm.selectedDevice = GlobalViewModel.bikeDev.value
-        bikeVm.connect(false)
+        // 安全连接设备（添加空值检查）
+        val ecgDevice = GlobalViewModel.ecgDev.value
+        val bikeDevice = GlobalViewModel.bikeDev.value
+
+        if (ecgDevice != null) {
+            ecgVm.selectDevice(ecgDevice)
+            ecgVm.connect()
+        }
+
+        if (bikeDevice != null) {
+            bikeVm.selectedDevice = bikeDevice
+            bikeVm.connect(false)
+        }
+
         bikeVm.onClick = onClick
         ecgVm.outputFlow.collect{
             index = ecgVm.index
