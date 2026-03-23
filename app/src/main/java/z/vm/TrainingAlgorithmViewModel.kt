@@ -71,6 +71,7 @@ class TrainingAlgorithmViewModel(application: Application) : AndroidViewModel(ap
     // 训练是否超时
     private var _isTrainingTimeOut: MutableStateFlow<Boolean> = MutableStateFlow(false)
     val isTrainingTimeOut: StateFlow<Boolean> = _isTrainingTimeOut
+    private var hasShownTimeOutDialog = false  // 是否已显示过超时弹窗
 
     // 踏频异常警告
     private var _cadenceWarning: MutableStateFlow<String> = MutableStateFlow("")
@@ -261,11 +262,14 @@ class TrainingAlgorithmViewModel(application: Application) : AndroidViewModel(ap
         cadence: Int,
         currentResistance: Int
     ): Int? {
-        // 检查训练时长是否超时
+        // 检查训练时长是否超时（只触发一次）
         val durationSeconds = (currentTime - trainingStartTime) / 1000
         val durationMinutes = durationSeconds / 60
-        if (_trainingDurationMinutes.value > 0 && durationMinutes >= _trainingDurationMinutes.value) {
+        if (_trainingDurationMinutes.value > 0 && 
+            durationMinutes >= _trainingDurationMinutes.value && 
+            !hasShownTimeOutDialog) {
             _isTrainingTimeOut.value = true
+            hasShownTimeOutDialog = true
             Log.d("TrainingAlgorithm", "训练时间已到: ${durationMinutes}分钟")
         }
 
