@@ -98,6 +98,9 @@ fun TrainingMonitorScreen() {
     val targetPower by algorithmVm.targetPower.collectAsState()
     val targetHrLower by algorithmVm.targetHeartRateLower.collectAsState()
     val targetHrUpper by algorithmVm.targetHeartRateUpper.collectAsState()
+    val isTrainingTimeOut by algorithmVm.isTrainingTimeOut.collectAsState()
+    val cadenceWarning by algorithmVm.cadenceWarning.collectAsState()
+    val trainingDurationMinutes by algorithmVm.trainingDurationMinutes.collectAsState()
 
     // 根据连接状态显示提示
     LaunchedEffect(connectionState) {
@@ -177,7 +180,10 @@ fun TrainingMonitorScreen() {
                     mode = modeEnum,
                     maxHr = tData.maxHeartRate,
                     targetHrLower = tData.minTargetHeartRate,
-                    targetHrUpper = tData.maxTargetHeartRate
+                    targetHrUpper = tData.maxTargetHeartRate,
+                    trainingDuration = tData.trainingDuration,
+                    minCadence = tData.minCadence,
+                    maxCadence = tData.maxCadence
                 )
             } else if (controlModeEnum == z.bike.AcsmFhsPowerAlgorithm.ControlMode.POWER) {
                 val modeEnum = z.bike.AcsmFhsPowerAlgorithm.PowerMode.values().find { it.displayName == tData.trainingMode }

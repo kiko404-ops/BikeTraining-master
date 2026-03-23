@@ -57,6 +57,25 @@ class TrainingAlgorithmViewModel(application: Application) : AndroidViewModel(ap
     private var _targetHeartRateUpper: MutableStateFlow<Int> = MutableStateFlow(0)
     val targetHeartRateUpper: StateFlow<Int> = _targetHeartRateUpper
 
+    // 训练时长（分钟）
+    private var _trainingDurationMinutes: MutableStateFlow<Int> = MutableStateFlow(0)
+    val trainingDurationMinutes: StateFlow<Int> = _trainingDurationMinutes
+
+    // 踏频范围
+    private var _minCadence: MutableStateFlow<Int> = MutableStateFlow(60)
+    val minCadence: StateFlow<Int> = _minCadence
+
+    private var _maxCadence: MutableStateFlow<Int> = MutableStateFlow(120)
+    val maxCadence: StateFlow<Int> = _maxCadence
+
+    // 训练是否超时
+    private var _isTrainingTimeOut: MutableStateFlow<Boolean> = MutableStateFlow(false)
+    val isTrainingTimeOut: StateFlow<Boolean> = _isTrainingTimeOut
+
+    // 踏频异常警告
+    private var _cadenceWarning: MutableStateFlow<String> = MutableStateFlow("")
+    val cadenceWarning: StateFlow<String> = _cadenceWarning
+
     // ============================================
     // 4. 训练数据记录
     // ============================================
@@ -92,7 +111,10 @@ class TrainingAlgorithmViewModel(application: Application) : AndroidViewModel(ap
         maxHr: Int,
         targetHrLower: Int,
         targetHrUpper: Int,
-        restingHr: Int = 60
+        restingHr: Int = 60,
+        trainingDuration: Int = 30,
+        minCadence: Int = 60,
+        maxCadence: Int = 120
     ) {
         heartRateAlgorithm = EnhancedBikeAlgorithm().apply {
             initialize(
@@ -111,6 +133,13 @@ class TrainingAlgorithmViewModel(application: Application) : AndroidViewModel(ap
         // 更新目标心率状态
         _targetHeartRateLower.value = targetHrLower
         _targetHeartRateUpper.value = targetHrUpper
+
+        // 更新训练时长
+        _trainingDurationMinutes.value = trainingDuration
+
+        // 更新踏频范围
+        _minCadence.value = minCadence
+        _maxCadence.value = maxCadence
 
         trainingStartTime = System.currentTimeMillis()
         exportedData.clear()
@@ -232,6 +261,29 @@ class TrainingAlgorithmViewModel(application: Application) : AndroidViewModel(ap
         cadence: Int,
         currentResistance: Int
     ): Int? {
+        // 检查训练时长是否超时
+        val durationSeconds = (currentTime - trainingStartTime) / 1000
+        val durationMinutes = durationSeconds / 60
+        if (_trainingDurationMinutes.value > 0 && durationMinutes >= _trainingDurationMinutes.value) {
+            _isTrainingTimeOut.value = true
+            Log.d("TrainingAlgorithm", "训练时间已到: ${durationMinutes}分钟")
+        }
+
+        // 检查踏频范围
+        if (cadence > 0) {
+            when {
+                cadence < _minCadence.value -> {
+                    _cadenceWarning.value = "踏频过低 (${cadence}rpm < ${_minCadence.value}rpm)"
+                }
+                cadence > _maxCadence.value -> {
+                    _cadenceWarning.value = "踏频过高 (${cadence}rpm > ${_maxCadence.value}rpm)"
+                }
+                else -> {
+                    _cadenceWarning.value = ""
+                }
+            }
+        }
+
         val newResistance = when (_controlMode.value) {
             ControlMode.HEART_RATE -> {
                 heartRateAlgorithm?.processHeartRate(currentTime, heartRate, currentResistance)
